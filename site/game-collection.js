@@ -1,6 +1,6 @@
 // Loaded as a classic script by the existing Unity template.
 window.SafetyHomeGameCollection=(()=>{
- let unity,transport,session,key,prefix,room,timer,active=false,first=0,terminal=false,memoryOnly=false,message='',panel;
+ let unity,transport,session,key,prefix,room,timer,active=false,first=0,terminal=false,memoryOnly=false,message='',panel,backupUrl,backupSnapshot;
  const params=()=>new URLSearchParams(location.hash.slice(1));
  const status=s=>{unity?.SendMessage('SafetyHome','OnCollectionStatus',s);render();};
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -31,7 +31,8 @@ window.SafetyHomeGameCollection=(()=>{
  }
  async function retry(){if(active)return;try{await reconnect();await flush();}catch(e){message=e.message||'接続できません。';status('error');}}
  function backupText(){return ['くらしの安全探検・未送信メモ','先生への送信は完了していません。',...session.queue.map(n=>['',`${n.classroom||''} ${n.number||''}番 ／ ${n.code||''}`,`${n.label||''} ／ ${n.place||''}`,`何が危ない？\n${n.reason||''}`,`どうすれば安全？\n${n.improvement||''}`,n.deleted?'状態：取り消し':'状態：記録'].join('\n'))].join('\n');}
- function download(){const url=URL.createObjectURL(new Blob(['\uFEFF'+backupText()],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='くらしの安全探検-未送信メモ.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ function clearBackup(){if(backupUrl)URL.revokeObjectURL(backupUrl);backupUrl=null;if(panel)panel.children[6].hidden=true;}
+ function download(){clearBackup();backupSnapshot=backupText();backupUrl=URL.createObjectURL(new Blob(['\uFEFF'+backupSnapshot],{type:'text/plain;charset=utf-8'}));const a=panel.children[6];a.href=backupUrl;a.download='くらしの安全探検-未送信メモ.txt';a.hidden=false;a.click();}
  function render(){
   if(!session||!document.createElement)return;
   if(!panel){
@@ -44,6 +45,7 @@ window.SafetyHomeGameCollection=(()=>{
     readStored();for(const note of session.queue)forget(note);session.queue=[];rememberSession();message='';clearTimeout(timer);status('ready');
    }]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=action;panel.append(button);}
    const preview=document.createElement('details'),caption=document.createElement('summary'),text=document.createElement('pre');caption.textContent='送信待ちの文章を見る';preview.append(caption,text);panel.append(preview);
+   const backupLink=document.createElement('a');backupLink.textContent='保存が始まらない場合はこちら';backupLink.hidden=true;panel.append(backupLink);
    // Prevent button clicks and typing here from also reaching the game.
    for(const name of ['keydown','keyup','pointerdown','pointerup','click'])panel.addEventListener(name,e=>e.stopPropagation());
    document.body.append(panel);
@@ -52,6 +54,7 @@ window.SafetyHomeGameCollection=(()=>{
   panel.children[1].textContent=(memoryOnly?'ブラウザに保存できません。この画面を閉じる前にメモを保存してください。':'未送信の文章をこのブラウザに保管しています。同じ参加リンクを開き直すと再送します。送信後は端末の保管分を削除します。')+(message?' '+message:'');
   panel.children[2].disabled=!session.queue.length;panel.children[3].disabled=active;panel.children[4].disabled=active||!session.queue.length;
   panel.children[5].children[1].textContent=backupText();
+  if(backupUrl&&backupSnapshot!==backupText())clearBackup();
  }
  window.addEventListener('online',()=>schedule(100));window.addEventListener('beforeunload',e=>{if(session?.queue.length){e.preventDefault();e.returnValue='';}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});

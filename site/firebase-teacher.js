@@ -3,9 +3,11 @@ import {tableWorkbook} from './excel.js';
 import {createAnswerView} from './firebase-answer-view.js';
 const $=id=>document.getElementById(id);let ctx,user,room,lesson,rows=[],unsubscribe=()=>{};
 const answerView=createAnswerView();
+let exportUrl;
+function clearExport(){if(exportUrl)URL.revokeObjectURL(exportUrl);exportUrl=null;$('excelReady').hidden=true;$('excelDownload').removeAttribute('href');}
 const fail=e=>{$('error').hidden=false;$('error').textContent='操作できませんでした。 '+(e.message||e);};
 async function run(fn){$('error').hidden=true;try{await fn();}catch(e){fail(e);}}
-function stop(){unsubscribe();unsubscribe=()=>{};}
+function stop(){unsubscribe();unsubscribe=()=>{};clearExport();}
 window.addEventListener('pagehide',stop);
 function panel(name){for(const n of ['Join','Results','Explanation']){$(n.toLowerCase()+'Panel').hidden=n!==name;$('show'+n).setAttribute('aria-pressed',String(n===name));}}
 async function list(){stop();room=null;$('dashboard').hidden=true;$('setup').hidden=false;const snap=await f.getDocs(f.query(f.collection(ctx.db,'lessons'),f.where('owner','==',user.uid)));$('rooms').replaceChildren();const docs=snap.docs.sort((a,b)=>(b.data().created?.seconds||0)-(a.data().created?.seconds||0));for(const d of docs){const b=document.createElement('button');b.textContent=d.data().lesson+' ／ '+d.data().code+(d.data().closed?'（受付終了）':'');b.onclick=()=>run(()=>open(d.id));$('rooms').append(b);}}
@@ -25,7 +27,7 @@ $('back').onclick=()=>run(list);
 $('close').onclick=()=>run(async()=>{await f.updateDoc(f.doc(ctx.db,'lessons',room),{closed:true});lesson.closed=true;$('close').disabled=true;$('close').textContent='受付終了';});
 $('delete').onclick=()=>{if(confirm('この授業と回答を削除しますか？ Excelを先に保存してください。'))run(async()=>{const id=room;await f.updateDoc(f.doc(ctx.db,'lessons',id),{closed:true});stop();const answers=await f.getDocs(f.collection(ctx.db,'lessons',id,'answers'));for(const d of answers.docs)await f.deleteDoc(d.ref);await f.deleteDoc(f.doc(ctx.db,'lessons',id));await list();});};
 $('copy').onclick=()=>run(async()=>{await navigator.clipboard.writeText($('joinLink').href);$('copyState').textContent='コピーしました。';});
-$('excel').onclick=e=>{e.preventDefault();run(async()=>{const bytes=tableWorkbook([['授業','組','番号','端末','問題','場所・物','位置','何が危ない？','どうすれば安全？','状態','更新日時'],...rows.map(n=>[lesson.lesson,n.classroom,n.number,answerView.deviceLabel(n.uid),n.code,n.label,n.place,n.reason,n.improvement,n.deleted?'取り消し':'記録',n.updated?.toLocaleString('ja-JP')||''])]);const url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download='くらしの安全探検.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});};
+$('excel').onclick=e=>{e.preventDefault();run(async()=>{const bytes=tableWorkbook([['授業','組','番号','端末','問題','場所・物','位置','何が危ない？','どうすれば安全？','状態','更新日時'],...rows.map(n=>[lesson.lesson,n.classroom,n.number,answerView.deviceLabel(n.uid),n.code,n.label,n.place,n.reason,n.improvement,n.deleted?'取り消し':'記録',n.updated?.toLocaleString('ja-JP')||''])]);clearExport();exportUrl=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=$('excelDownload');a.href=exportUrl;a.download='くらしの安全探検.xlsx';$('excelReady').hidden=false;$('excelState').textContent=new Date().toLocaleTimeString('ja-JP')+'時点の全'+rows.length+'件を用意しました。保存が始まらない場合は下のリンクを押してください。保存先のファイルを確認してください。';a.click();});};
 $('showJoin').onclick=()=>panel('Join');$('showResults').onclick=()=>panel('Results');
 let items=[],index=0;
 function draw(){const i=items[index];if(!i)return;$('explanationStatus').textContent=(index+1)+' / '+items.length;$('explanationTitle').textContent=i.label;$('explanationPlace').textContent=i.place;$('explanationReason').textContent=i.reason;$('explanationAction').textContent=i.improvement;$('explanationAnswer').hidden=true;$('reveal').hidden=false;$('prevExplanation').disabled=index===0;$('nextExplanation').disabled=index===items.length-1;}
