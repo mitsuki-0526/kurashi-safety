@@ -38,6 +38,7 @@
     const loading=document.getElementById('loading'),canvas=document.getElementById('unity-canvas');
     async function fullScreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();canvas.focus();}catch{document.getElementById('screen-note').textContent='ブラウザのウィンドウを広げてお試しください。';}}
     function fail(message){loading.style.display='grid';document.getElementById('status').textContent='ゲームを読み込めませんでした';document.getElementById('error').style.display='block';document.getElementById('error').textContent='回線や学校の閲覧制限を確認し、先生にこの画面を見せてください。\n\n'+String(message);document.getElementById('retry').hidden=false;}
+    window.addEventListener('safety-collection-ready',()=>{loading.style.display='none';document.getElementById('error').style.display='none';document.getElementById('retry').hidden=true;canvas.focus();});
     const script=document.createElement('script');script.src='Build/P1.loader.js';
     script.onerror=()=>fail('ゲーム本体の読み込みに失敗しました。');
     script.onload=()=>createUnityInstance(canvas,{
