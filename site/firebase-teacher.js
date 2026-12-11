@@ -30,7 +30,18 @@ $('copy').onclick=()=>run(async()=>{await navigator.clipboard.writeText($('joinL
 $('excel').onclick=e=>{e.preventDefault();run(async()=>{const bytes=tableWorkbook([['授業','組','番号','端末','問題','場所・物','位置','何が危ない？','どうすれば安全？','状態','更新日時'],...rows.map(n=>[lesson.lesson,n.classroom,n.number,answerView.deviceLabel(n.uid),n.code,n.label,n.place,n.reason,n.improvement,n.deleted?'取り消し':'記録',n.updated?.toLocaleString('ja-JP')||''])]);clearExport();exportUrl=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=$('excelDownload');a.href=exportUrl;a.download='くらしの安全探検.xlsx';$('excelReady').hidden=false;$('excelState').textContent=new Date().toLocaleTimeString('ja-JP')+'時点の全'+rows.length+'件を用意しました。保存が始まらない場合は下のリンクを押してください。保存先のファイルを確認してください。';a.click();});};
 $('showJoin').onclick=()=>panel('Join');$('showResults').onclick=()=>panel('Results');
 let items=[],index=0;
-function draw(){const i=items[index];if(!i)return;$('explanationStatus').textContent=(index+1)+' / '+items.length;$('explanationTitle').textContent=i.label;$('explanationPlace').textContent=i.place;$('explanationReason').textContent=i.reason;$('explanationAction').textContent=i.improvement;$('explanationAnswer').hidden=true;$('reveal').hidden=false;$('prevExplanation').disabled=index===0;$('nextExplanation').disabled=index===items.length-1;}
-$('showExplanation').onclick=()=>run(async()=>{const snap=await f.getDoc(f.doc(ctx.db,'teacherContent','catalog'));if(!snap.exists())throw Error('解説データの設定がまだ完了していません。');const catalogs=JSON.parse(snap.data().json);const seed=Number(lesson.code.slice(3));const c=catalogs[lesson.code.slice(0,2)],layout=c.layouts?c.layouts[(seed+1)%2]:c;let state=(seed+0x9E3779B9)>>>0;items=layout.hazards.map(h=>{state^=state<<13;state^=state>>>17;state^=state<<5;return {...h,place:h.candidates[(state>>>0)%h.candidates.length].place};});index=0;panel('Explanation');draw();});
+function draw(){const i=items[index];if(!i)return;$('explanationStatus').textContent=(index+1)+' / '+items.length;$('explanationTitle').textContent=i.label;$('explanationPlace').textContent=i.place;$('explanationReason').textContent=i.reason;$('explanationAction').textContent=i.improvement;$('explanationAnswer').hidden=true;$('reveal').hidden=false;$('prevExplanation').disabled=index===0;$('nextExplanation').disabled=index===items.length-1;
+ const scene=$('explanationScene'),image=$('explanationImage');
+ scene.hidden=true;
+ image.alt=i.place+'の'+i.label;
+ image.onload=()=>{scene.hidden=false;};
+ image.onerror=()=>{scene.hidden=true;};
+ image.src=i.image;
+ if(image.complete&&image.naturalWidth>0)scene.hidden=false;
+}
+$('showExplanation').onclick=()=>run(async()=>{const snap=await f.getDoc(f.doc(ctx.db,'teacherContent','catalog'));if(!snap.exists())throw Error('解説データの設定がまだ完了していません。');const catalogs=JSON.parse(snap.data().json);const seed=Number(lesson.code.slice(3));const c=catalogs[lesson.code.slice(0,2)];const layoutIndex=c.layouts?(seed+1)%2:0;const layout=c.layouts?c.layouts[layoutIndex]:c;const home=!c.layouts?'classic':layoutIndex===1?'family':'living';let state=(seed+0x9E3779B9)>>>0;
+ // The published teacher catalog has the same order as the game catalog, with only the place text in each candidate.
+ items=layout.hazards.map((h,hazardIndex)=>{state^=state<<13;state^=state>>>17;state^=state<<5;const candidateIndex=(state>>>0)%h.candidates.length;return {...h,place:h.candidates[candidateIndex].place,image:`explanation-scenes/${home}-${hazardIndex+1}-${candidateIndex+1}.jpg`};});index=0;panel('Explanation');draw();});
 $('reveal').onclick=()=>{$('explanationAnswer').hidden=false;$('reveal').hidden=true;};$('prevExplanation').onclick=()=>{if(index>0){index--;draw();}};$('nextExplanation').onclick=()=>{if(index+1<items.length){index++;draw();}};
 $('project').onclick=()=>{$('largeQr').replaceChildren($('qr').firstElementChild.cloneNode(true));$('qrDialog').showModal();};$('dismissQr').onclick=()=>$('qrDialog').close();
+$('showGuide').onclick=()=>$('guideDialog').showModal();$('dismissGuide').onclick=()=>$('guideDialog').close();

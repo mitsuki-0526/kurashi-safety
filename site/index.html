@@ -48,6 +48,7 @@
       showBanner:(message,type)=>{if(type==='error')fail(message);}
     },value=>{document.getElementById('progress').value=value;}).then(async instance=>{window.SafetyHomeFields.attach(instance);await window.SafetyHomeCollection.attach(instance);loading.style.display='none';canvas.focus();}).catch(fail);
     document.body.appendChild(script);
+    canvas.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}));
     canvas.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();});
   </script>
 </body>
